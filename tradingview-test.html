@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>TradingView Webhook Tester</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 50px auto; padding: 20px; }
+        .form-group { margin: 15px 0; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select, textarea { width: 100%; padding: 8px; margin-bottom: 10px; }
+        button { background: #007bff; color: white; padding: 10px 20px; border: none; cursor: pointer; }
+        .result { margin-top: 20px; padding: 15px; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <h1>🔗 TradingView Webhook Tester</h1>
+    <p>Test your webhook endpoint before connecting to TradingView</p>
+
+    <form id="webhookForm">
+        <div class="form-group">
+            <label>Server URL:</label>
+            <input type="text" id="serverUrl" value="http://localhost" placeholder="http://your-server.com">
+        </div>
+
+        <div class="form-group">
+            <label>API Key:</label>
+            <input type="text" id="apiKey" placeholder="Your API key from dashboard" required>
+        </div>
+
+        <div class="form-group">
+            <label>Action:</label>
+            <select id="action">
+                <option value="buy">BUY</option>
+                <option value="sell">SELL</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Symbol:</label>
+            <input type="text" id="symbol" value="EURUSD" placeholder="EURUSD">
+        </div>
+
+        <div class="form-group">
+            <label>Lots:</label>
+            <input type="number" id="lots" value="0.1" step="0.01" min="0.01">
+        </div>
+
+        <button type="submit">🚀 Send Test Signal</button>
+    </form>
+
+    <div id="result"></div>
+
+    <div style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 5px;">
+        <h3>📋 TradingView Alert Setup</h3>
+        <p><strong>Webhook URL:</strong> <span id="webhookUrl">Enter API key above</span></p>
+        <p><strong>Message Format:</strong></p>
+        <textarea readonly rows="6">{
+  "action": "{{strategy.order.action}}",
+  "symbol": "{{ticker}}",
+  "lots": 0.1
+}</textarea>
+    </div>
+
+    <script>
+        document.getElementById('apiKey').addEventListener('input', updateWebhookUrl);
+        document.getElementById('serverUrl').addEventListener('input', updateWebhookUrl);
+
+        function updateWebhookUrl() {
+            const serverUrl = document.getElementById('serverUrl').value;
+            const apiKey = document.getElementById('apiKey').value;
+            const webhookUrl = apiKey ? `${serverUrl}/webhook/${apiKey}` : 'Enter API key above';
+            document.getElementById('webhookUrl').textContent = webhookUrl;
+        }
+
+        document.getElementById('webhookForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const serverUrl = document.getElementById('serverUrl').value;
+            const apiKey = document.getElementById('apiKey').value;
+            const action = document.getElementById('action').value;
+            const symbol = document.getElementById('symbol').value;
+            const lots = parseFloat(document.getElementById('lots').value);
+
+            const webhookUrl = `${serverUrl}/webhook/${apiKey}`;
+            const payload = { action, symbol, lots };
+
+            try {
+                const response = await fetch(webhookUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                
+                if (response.ok) {
+                    showResult('success', `✅ Signal sent successfully! Signal ID: ${result.signalId}`);
+                } else {
+                    showResult('error', `❌ Error: ${result.error}`);
+                }
+            } catch (error) {
+                showResult('error', `❌ Network error: ${error.message}`);
+            }
+        });
+
+        function showResult(type, message) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = `result ${type}`;
+            resultDiv.textContent = message;
+        }
+
+        updateWebhookUrl();
+    </script>
+</body>
+</html>

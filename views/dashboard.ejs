@@ -1,0 +1,349 @@
+<div id="dashboardContent">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Dashboard</h2>
+        <button class="btn btn-outline-primary" onclick="loadDashboard()">Refresh</button>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Total Signals</h5>
+                    <h3 id="totalSignals">-</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Processed</h5>
+                    <h3 id="processedSignals">-</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Pending</h5>
+                    <h3 id="pendingSignals">-</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">MT5 Account Configuration</h5>
+        </div>
+        <div class="card-body">
+            <form id="mt5Form">
+                <div class="row">
+                    <div class="col-md-4">
+                        <label class="form-label">MT5 Login:</label>
+                        <input type="text" class="form-control" id="mt5Login" placeholder="12345678">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">MT5 Password:</label>
+                        <input type="password" class="form-control" id="mt5Password" placeholder="Your MT5 password">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">MT5 Server:</label>
+                        <input type="text" class="form-control" id="mt5Server" placeholder="MetaQuotes-Demo">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success mt-3">Save MT5 Account</button>
+                <button type="button" class="btn btn-outline-primary mt-3 ms-2" onclick="testMT5Connection()">Test Connection</button>
+                <span id="mt5Status" class="ms-3"></span>
+            </form>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Trading Settings</h5>
+        </div>
+        <div class="card-body">
+            <form id="tradingForm">
+                <div class="row">
+                    <div class="col-md-3">
+                        <label class="form-label">Default Volume:</label>
+                        <input type="number" class="form-control" id="defaultVolume" step="0.01" min="0.01" value="0.1">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Min Volume:</label>
+                        <input type="number" class="form-control" id="minVolume" step="0.01" min="0.01" value="0.01">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Max Volume:</label>
+                        <input type="number" class="form-control" id="maxVolume" step="0.01" min="0.01" value="1.0">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Volume Multiplier:</label>
+                        <input type="number" class="form-control" id="volumeMultiplier" step="0.1" min="0.1" value="1.0">
+                    </div>
+                </div>
+                <div class="row mt-3">
+                    <div class="col-md-12">
+                        <label class="form-label">Allowed Symbols (comma separated):</label>
+                        <input type="text" class="form-control" id="allowedSymbols" placeholder="EURUSD,GBPUSD,USDJPY,XAUUSD,BTCUSD,ETHUSD">
+                        <small class="text-muted">Leave empty to allow all symbols. Include crypto pairs like BTCUSD, ETHUSD</small>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary mt-3">Save Trading Settings</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Webhook Configuration</h5>
+        </div>
+        <div class="card-body">
+            <p><strong>Your Webhook URL:</strong></p>
+            <div class="input-group">
+                <input type="text" class="form-control" id="webhookUrl" readonly>
+                <button class="btn btn-outline-secondary" onclick="copyWebhookUrl()">Copy</button>
+            </div>
+            <small class="text-muted mt-2 d-block">Use this URL in your TradingView alerts</small>
+            
+            <div class="mt-3">
+                <h6>TradingView Alert Message Format:</h6>
+                <pre class="bg-light p-2 rounded"><code>{
+  "action": "buy",
+  "symbol": "EURUSD",
+  "lots": 0.1
+}</code></pre>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">Recent Signals</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Action</th>
+                            <th>Symbol</th>
+                            <th>Lots</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="signalsTable">
+                        <tr>
+                            <td colspan="5" class="text-center">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentUser = null;
+
+async function loadDashboard() {
+    const token = localStorage.getItem('token');
+    if (!token) {
+        window.location.href = '/login';
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/dashboard', {
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error('Failed to load dashboard');
+        }
+
+        const data = await response.json();
+        currentUser = data.user;
+
+        document.getElementById('totalSignals').textContent = data.stats.totalSignals;
+        document.getElementById('processedSignals').textContent = data.stats.processedSignals;
+        document.getElementById('pendingSignals').textContent = data.stats.pendingSignals;
+        
+        document.getElementById('webhookUrl').value = `${window.location.origin}/webhook/${data.user.apiKey}`;
+
+        const tbody = document.getElementById('signalsTable');
+        if (data.recentSignals.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center">No signals yet</td></tr>';
+        } else {
+            tbody.innerHTML = data.recentSignals.map(signal => `
+                <tr>
+                    <td>${new Date(signal.timestamp).toLocaleString()}</td>
+                    <td><span class="badge bg-${signal.action === 'buy' ? 'success' : 'danger'}">${signal.action.toUpperCase()}</span></td>
+                    <td>${signal.symbol}</td>
+                    <td>${signal.lots}</td>
+                    <td><span class="badge bg-${signal.processed ? 'success' : 'warning'}">${signal.processed ? 'Processed' : 'Pending'}</span></td>
+                </tr>
+            `).join('');
+        }
+        
+        // Load MT5 account info
+        loadMT5Account();
+    } catch (error) {
+        console.error('Error loading dashboard:', error);
+        if (error.message.includes('401')) {
+            localStorage.removeItem('token');
+            window.location.href = '/login';
+        }
+    }
+}
+
+document.getElementById('tradingForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const token = localStorage.getItem('token');
+    const defaultVolume = parseFloat(document.getElementById('defaultVolume').value);
+    const minVolume = parseFloat(document.getElementById('minVolume').value);
+    const maxVolume = parseFloat(document.getElementById('maxVolume').value);
+    const volumeMultiplier = parseFloat(document.getElementById('volumeMultiplier').value);
+    const allowedSymbols = document.getElementById('allowedSymbols').value
+        .split(',')
+        .map(s => s.trim().toUpperCase())
+        .filter(s => s.length > 0);
+    
+    try {
+        const response = await fetch('/api/trading-settings', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ defaultVolume, minVolume, maxVolume, volumeMultiplier, allowedSymbols })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            alert('Trading settings saved successfully!');
+        } else {
+            alert(data.error || 'Failed to save trading settings');
+        }
+    } catch (error) {
+        alert('Network error');
+    }
+});
+
+async function loadMT5Account() {
+    const token = localStorage.getItem('token');
+    try {
+        const response = await fetch('/api/mt5-account', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await response.json();
+        
+        document.getElementById('mt5Login').value = data.login || '';
+        document.getElementById('mt5Server').value = data.server || '';
+        
+        const status = document.getElementById('mt5Status');
+        if (data.isConnected) {
+            status.innerHTML = '<span class="badge bg-success">Connected</span>';
+        } else {
+            status.innerHTML = '<span class="badge bg-warning">Not Connected</span>';
+        }
+        
+        // Load trading settings
+        if (data.tradingSettings) {
+            document.getElementById('defaultVolume').value = data.tradingSettings.defaultVolume || 0.1;
+            document.getElementById('minVolume').value = data.tradingSettings.minVolume || 0.01;
+            document.getElementById('maxVolume').value = data.tradingSettings.maxVolume || 1.0;
+            document.getElementById('volumeMultiplier').value = data.tradingSettings.volumeMultiplier || 1.0;
+            document.getElementById('allowedSymbols').value = (data.tradingSettings.allowedSymbols || []).join(',');
+        }
+    } catch (error) {
+        console.error('Error loading MT5 account:', error);
+    }
+}
+
+document.getElementById('mt5Form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const token = localStorage.getItem('token');
+    const login = document.getElementById('mt5Login').value;
+    const password = document.getElementById('mt5Password').value;
+    const server = document.getElementById('mt5Server').value;
+    
+    try {
+        const response = await fetch('/api/mt5-account', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ login, password, server })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            alert('MT5 account saved successfully!');
+            document.getElementById('mt5Password').value = '';
+            loadMT5Account();
+        } else {
+            alert(data.error || 'Failed to save MT5 account');
+        }
+    } catch (error) {
+        alert('Network error');
+    }
+});
+
+async function testMT5Connection() {
+    const token = localStorage.getItem('token');
+    const login = document.getElementById('mt5Login').value;
+    const password = document.getElementById('mt5Password').value;
+    const server = document.getElementById('mt5Server').value;
+    
+    if (!login || !password || !server) {
+        alert('Please fill in all MT5 credentials first');
+        return;
+    }
+    
+    const status = document.getElementById('mt5Status');
+    status.innerHTML = '<span class="badge bg-info">Testing...</span>';
+    
+    try {
+        const response = await fetch('/api/mt5/test-connection', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ login, password, server })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success && data.connected) {
+            status.innerHTML = '<span class="badge bg-success">✅ Connection Successful</span>';
+            alert('MT5 account verified successfully!\n\nAccount: ' + login + '\nServer: ' + server + '\nStatus: Connected');
+        } else {
+            status.innerHTML = '<span class="badge bg-danger">❌ Connection Failed</span>';
+            alert('MT5 Connection Failed:\n\n' + data.message + '\n\nPlease check your credentials.');
+        }
+    } catch (error) {
+        status.innerHTML = '<span class="badge bg-danger">❌ Test Failed</span>';
+        alert('Connection test failed: ' + error.message);
+    }
+}
+
+function copyWebhookUrl() {
+    const webhookUrl = document.getElementById('webhookUrl');
+    webhookUrl.select();
+    document.execCommand('copy');
+    alert('Webhook URL copied to clipboard!');
+}
+
+// Load dashboard on page load
+loadDashboard();
+</script>
